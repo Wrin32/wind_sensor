@@ -1,0 +1,42 @@
+import express from 'express';
+import { getAllData } from './model.js';
+import { sendSMS } from './twilio.js';
+
+const app = express();
+const port = Number(process.env.PORT || 3000);
+
+app.use(express.static('public'));
+
+app.get('/sensor_readings/', async (request, response) => {
+    try {
+        const result = await getAllData(request.query);
+        response.json({ data: result });
+    } catch (error) {
+        console.error('Unable to retrieve data:', error);
+
+        response.status(500)
+            .json({ message: 'Something went wrong with the server.' });
+    }
+    // try {
+    //     const message = await sendSMS();
+    //     response.json({data: message});
+    //     console.log('SMS submitted:', message.sid);
+    // } catch (error) {
+    //     console.error('SMS error:', error.message);
+    // }
+});
+
+// curl -X POST http://localhost:3000/sensor_readings/
+app.post('/sensor_readings/', async (request, response) => {
+    const data = request.body;
+    // try {
+    //         await sendSMS();
+    //     } catch (error) {
+    //         console.error("SMS error:", error.message);
+    //     }
+    }
+);
+
+app.listen(port, () => {
+    console.log(`Application listening at http://localhost:${port}`);
+});
