@@ -37,6 +37,10 @@ app.post('/sensor_readings/', async (request, response) => {
     }
 );
 
-app.listen(port, () => {
-    console.log(`Application listening at http://localhost:${port}`);
+// app.listen(port, () => {
+//     console.log(`Application listening at http://localhost:${port}`);
+// });
+
+app.listen(port, "0.0.0.0", () => {
+    console.log(`Application listening on port ${port}`);
 });
