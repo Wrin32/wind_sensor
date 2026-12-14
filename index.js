@@ -3,11 +3,11 @@ import { getAllData } from './model.js';
 import { sendSMS } from './twilio.js';
 
 const app = express();
-const port = Number(process.env.PORT || 3000);
+const port = process.env.PORT || 3000;
 
 app.use(express.static('public'));
 
-app.get('/sensor_readings/', async (request, response) => {
+app.get('/api/sensor', async (request, response) => {
     try {
         const result = await getAllData(request.query);
         response.json({ data: result });
@@ -26,8 +26,8 @@ app.get('/sensor_readings/', async (request, response) => {
     // }
 });
 
-// curl -X POST http://localhost:3000/sensor_readings/
-app.post('/sensor_readings/', async (request, response) => {
+// curl -X POST http://localhost:3000/api/sensor
+app.post('/api/sensor', async (request, response) => {
     const data = request.body;
     // try {
     //         await sendSMS();
