@@ -19,10 +19,12 @@ async function getAverageByVent() {
     return result.data;
 }
 
+const intervalMinutes = 30;
 let averageByVentChart;
 let airflowHistoryChart;
 let airflowChangeChart;
-let readings = [];
+let currentIntervals = [];
+let currentBucketAverages = new Map();
 
 const ventColors = [
     '#2563eb',
@@ -42,6 +44,88 @@ function getVentName(vent) {
 function getVentNames(data) {
     return [...new Set(data.map(row => getVentName(row.vent)))]
         .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+}
+
+function groupReadingsByInterval(data) {
+    const entries = data.map(row => ({
+        vent: getVentName(row.vent),
+        timestamp: new Date(row.recorded_at).getTime(),
+        speed: Number(row.wind_speed)
+    }));
+    const timestamps = entries
+        .map(entry => entry.timestamp)
+        .filter(Number.isFinite);
+
+    if (timestamps.length === 0) {
+        return { intervals: [], byVent: new Map() };
+    }
+
+    const startTime = timestamps.reduce((earliest, timestamp) =>
+        Math.min(earliest, timestamp)
+    );
+    const endTime = timestamps.reduce((latest, timestamp) =>
+        Math.max(latest, timestamp)
+    );
+    const lastInterval = Math.floor(
+        (endTime - startTime) / 60000 / intervalMinutes
+    );
+    const intervals = Array.from(
+        { length: lastInterval + 1 },
+        (_, index) => index * intervalMinutes
+    );
+    const totalsByVent = new Map();
+
+    for (const entry of entries) {
+        if (!Number.isFinite(entry.timestamp) || !Number.isFinite(entry.speed)) {
+            continue;
+        }
+
+        const elapsedMinutes = (entry.timestamp - startTime) / 60000;
+        const interval = Math.floor(elapsedMinutes / intervalMinutes) * intervalMinutes;
+        let ventTotals = totalsByVent.get(entry.vent);
+
+        if (!ventTotals) {
+            ventTotals = new Map();
+            totalsByVent.set(entry.vent, ventTotals);
+        }
+
+        const total = ventTotals.get(interval) || { sum: 0, count: 0 };
+        total.sum += entry.speed;
+        total.count += 1;
+        ventTotals.set(interval, total);
+    }
+
+    const byVent = new Map();
+    for (const [vent, totals] of totalsByVent) {
+        const averages = new Map();
+        for (const [interval, total] of totals) {
+            averages.set(interval, total.sum / total.count);
+        }
+        byVent.set(vent, averages);
+    }
+
+    return { intervals, byVent };
+}
+
+function createElapsedTimeScale(intervals) {
+    const scale = {
+        type: 'linear',
+        min: 0,
+        ticks: {
+            stepSize: intervalMinutes,
+            callback: value => `${value} min`
+        },
+        title: {
+            display: true,
+            text: 'Minutes since first reading'
+        }
+    };
+
+    if (intervals.length > 1) {
+        scale.max = intervals[intervals.length - 1];
+    }
+
+    return scale;
 }
 
 function updateVentSelector(vents) {
@@ -69,56 +153,55 @@ function updateVentSelector(vents) {
     selector.value = vents.includes(previousSelection) ? previousSelection : vents[0];
 }
 
-function getRateOfChange(vent) {
-    const ventReadings = readings.filter(row => getVentName(row.vent) === vent);
-    const labels = [];
-    const rates = [];
-
-    for (let index = 1; index < ventReadings.length; index += 1) {
-        const previous = ventReadings[index - 1];
-        const current = ventReadings[index];
-        const elapsedMinutes =
-            (new Date(current.recorded_at) - new Date(previous.recorded_at)) / 60000;
-
-        if (!Number.isFinite(elapsedMinutes) || elapsedMinutes <= 0) {
-            continue;
-        }
-
-        const previousSpeed = Number(previous.wind_speed);
-        const currentSpeed = Number(current.wind_speed);
-        if (!Number.isFinite(previousSpeed) || !Number.isFinite(currentSpeed)) {
-            continue;
-        }
-
-        const change = currentSpeed - previousSpeed;
-        labels.push(new Date(current.recorded_at).toLocaleString());
-        rates.push(change / elapsedMinutes);
+function getRateOfChange(vent, intervals, byVent) {
+    const averages = byVent.get(vent);
+    if (!averages) {
+        return [];
     }
 
-    return { labels, rates };
+    const points = [];
+    let previous;
+
+    for (const interval of intervals) {
+        const currentAverage = averages.get(interval);
+        if (currentAverage === undefined) {
+            continue;
+        }
+
+        if (previous) {
+            const elapsedMinutes = interval - previous.interval;
+            points.push({
+                x: interval,
+                y: (currentAverage - previous.average) / elapsedMinutes
+            });
+        }
+
+        previous = { interval, average: currentAverage };
+    }
+
+    return points;
 }
 
-function updateAirflowChangeChart() {
+function updateAirflowChangeChart(intervals, byVent) {
     const vent = document.getElementById('ventSelector').value;
     const status = document.getElementById('rateChartStatus');
-    const { labels, rates } = getRateOfChange(vent);
+    const points = getRateOfChange(vent, intervals, byVent);
 
-    airflowChangeChart.data.labels = labels;
-    airflowChangeChart.data.datasets[0].data = rates;
+    airflowChangeChart.data.datasets[0].data = points;
     airflowChangeChart.data.datasets[0].label = `${vent} airflow rate of change`;
+    airflowChangeChart.options.scales.x = createElapsedTimeScale(intervals);
     airflowChangeChart.update();
 
-    status.textContent = rates.length > 0
-        ? 'Rate is calculated as the change in wind speed per minute between readings.'
-        : 'At least two readings at different times are needed for this vent.';
+    status.textContent = points.length > 0
+        ? 'Rate uses the change in each 30-minute average per elapsed minute.'
+        : 'At least two 30-minute intervals with readings are needed for this vent.';
 }
 
-function renderDashboard(nextReadings, averages) {
-    readings = nextReadings;
+function renderDashboard(readings, averages) {
     const vents = getVentNames(readings);
-    const historyLabels = readings.map(
-        row => new Date(row.recorded_at).toLocaleString()
-    );
+    const { intervals, byVent } = groupReadingsByInterval(readings);
+    currentIntervals = intervals;
+    currentBucketAverages = byVent;
 
     const averageData = {
         labels: averages.map(row => getVentName(row.vent)),
@@ -132,19 +215,20 @@ function renderDashboard(nextReadings, averages) {
     };
 
     const historyData = {
-        labels: historyLabels,
-        datasets: vents.map((vent, index) => ({
-            label: vent,
-            data: readings.map(row =>
-                getVentName(row.vent) === vent && row.wind_speed !== null
-                    ? Number(row.wind_speed)
-                    : null
-            ),
-            borderColor: ventColors[index % ventColors.length],
-            pointRadius: 0,
-            pointHoverRadius: 0,
-            spanGaps: false
-        }))
+        datasets: vents.map((vent, index) => {
+            const ventAverages = byVent.get(vent) || new Map();
+            return {
+                label: vent,
+                data: intervals.map(interval => ({
+                    x: interval,
+                    y: ventAverages.has(interval) ? ventAverages.get(interval) : null
+                })),
+                borderColor: ventColors[index % ventColors.length],
+                pointRadius: 0,
+                pointHoverRadius: 0,
+                spanGaps: false
+            };
+        })
     };
 
     if (!averageByVentChart) {
@@ -176,14 +260,16 @@ function renderDashboard(nextReadings, averages) {
                 maintainAspectRatio: false,
                 interaction: { mode: 'nearest', intersect: false },
                 scales: {
+                    x: createElapsedTimeScale(intervals),
                     y: {
-                        title: { display: true, text: 'Airflow speed' }
+                        title: { display: true, text: '30-minute average airflow speed' }
                     }
                 }
             }
         });
     } else {
         airflowHistoryChart.data = historyData;
+        airflowHistoryChart.options.scales.x = createElapsedTimeScale(intervals);
         airflowHistoryChart.update();
     }
 
@@ -191,7 +277,6 @@ function renderDashboard(nextReadings, averages) {
         airflowChangeChart = new Chart(document.getElementById('airflowChangeChart'), {
             type: 'line',
             data: {
-                labels: [],
                 datasets: [{
                     label: 'Airflow rate of change',
                     data: [],
@@ -206,6 +291,7 @@ function renderDashboard(nextReadings, averages) {
                 maintainAspectRatio: false,
                 interaction: { mode: 'nearest', intersect: false },
                 scales: {
+                    x: createElapsedTimeScale(intervals),
                     y: {
                         beginAtZero: true,
                         title: {
@@ -219,7 +305,7 @@ function renderDashboard(nextReadings, averages) {
     }
 
     updateVentSelector(vents);
-    updateAirflowChangeChart();
+    updateAirflowChangeChart(intervals, byVent);
 }
 
 async function loadDashboard() {
@@ -232,7 +318,7 @@ async function loadDashboard() {
 }
 
 document.getElementById('ventSelector').addEventListener('change', () => {
-    updateAirflowChangeChart();
+    updateAirflowChangeChart(currentIntervals, currentBucketAverages);
 });
 
 document.getElementById('readingForm').addEventListener('submit', async event => {

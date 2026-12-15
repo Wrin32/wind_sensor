@@ -33,7 +33,7 @@
 
         <section class="chart-container">
             <h2>Airflow Over Time</h2>
-            <p>Each line represents a vent’s recorded airflow speed.</p>
+            <p>Each point is a 30-minute airflow average. The x-axis shows minutes since the first reading.</p>
             <div class="chart-wrapper">
                 <canvas id="airflowHistoryChart"></canvas>
             </div>
@@ -41,7 +41,7 @@
 
         <section class="chart-container">
             <h2>Airflow Rate of Change</h2>
-            <p>Positive values mean airflow increased; negative values mean it decreased.</p>
+            <p>Positive values mean airflow increased; negative values mean it decreased, using 30-minute averages.</p>
             <label for="ventSelector">Choose a vent:</label>
             <select id="ventSelector"></select>
             <div class="chart-wrapper">
