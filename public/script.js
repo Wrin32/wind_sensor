@@ -19,12 +19,16 @@ async function getAverageByVent() {
     return result.data;
 }
 
+Chart.register(ChartBoxPlot.BoxPlotController, ChartBoxPlot.BoxAndWiskers);
+
 const intervalMinutes = 30;
 let averageByVentChart;
 let airflowHistoryChart;
 let airflowChangeChart;
+let airflowBoxPlotChart;
 let currentIntervalsByVent = new Map();
 let currentBucketAverages = new Map();
+let currentReadings = [];
 
 const ventColors = [
     '#2563eb',
@@ -44,6 +48,103 @@ function getVentName(vent) {
 function getVentNames(data) {
     return [...new Set(data.map(row => getVentName(row.vent)))]
         .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+}
+
+function updateBoxPlotVentSelector(vents) {
+    const selector = document.getElementById('boxPlotVentSelector');
+    const previousSelection = selector.value;
+    selector.replaceChildren();
+
+    const allVentsOption = document.createElement('option');
+    allVentsOption.value = 'all';
+    allVentsOption.textContent = 'All vents';
+    selector.append(allVentsOption);
+
+    for (const vent of vents) {
+        const option = document.createElement('option');
+        option.value = vent;
+        option.textContent = vent;
+        selector.append(option);
+    }
+
+    selector.value = vents.includes(previousSelection) ? previousSelection : 'all';
+}
+
+function getBoxPlotData() {
+    const selectedVent = document.getElementById('boxPlotVentSelector').value;
+    const period = document.getElementById('boxPlotPeriod').value;
+    const periodDurations = {
+        '24h': 24 * 60 * 60 * 1000,
+        '7d': 7 * 24 * 60 * 60 * 1000,
+        '30d': 30 * 24 * 60 * 60 * 1000
+    };
+    const duration = periodDurations[period];
+    const cutoff = duration === undefined ? -Infinity : Date.now() - duration;
+    const dataByVent = new Map();
+
+    for (const reading of currentReadings) {
+        const vent = getVentName(reading.vent);
+        const timestamp = new Date(reading.recorded_at).getTime();
+        const speed = Number(reading.wind_speed);
+
+        if (
+            (selectedVent !== 'all' && vent !== selectedVent) ||
+            !Number.isFinite(timestamp) ||
+            timestamp < cutoff ||
+            !Number.isFinite(speed)
+        ) {
+            continue;
+        }
+
+        const values = dataByVent.get(vent) || [];
+        values.push(speed);
+        dataByVent.set(vent, values);
+    }
+
+    const labels = [...dataByVent.keys()]
+        .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+
+    return {
+        labels,
+        datasets: [{
+            label: 'Airflow speed',
+            data: labels.map(vent => dataByVent.get(vent)),
+            backgroundColor: 'rgba(37, 99, 235, 0.25)',
+            borderColor: '#2563eb'
+        }]
+    };
+}
+
+function updateBoxPlot() {
+    const data = getBoxPlotData();
+    const status = document.getElementById('boxPlotStatus');
+
+    if (!airflowBoxPlotChart) {
+        airflowBoxPlotChart = new Chart(document.getElementById('airflowBoxPlotChart'), {
+            type: 'boxplot',
+            data,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                },
+                scales: {
+                    y: {
+                        title: { display: true, text: 'Airflow speed' }
+                    }
+                }
+            }
+        });
+    } else {
+        airflowBoxPlotChart.data = data;
+        airflowBoxPlotChart.update();
+    }
+
+    status.textContent = data.labels.length > 0
+        ? 'Hover over a box to see its airflow distribution statistics.'
+        : 'No readings match the selected vent and time range.';
 }
 
 function groupReadingsByInterval(data) {
@@ -197,6 +298,7 @@ function updateAirflowChangeChart(intervalsByVent, byVent) {
 }
 
 function renderDashboard(readings, averages) {
+    currentReadings = readings;
     const vents = getVentNames(readings);
     const { intervalsByVent, byVent, maxInterval } = groupReadingsByInterval(readings);
     currentIntervalsByVent = intervalsByVent;
@@ -306,6 +408,8 @@ function renderDashboard(readings, averages) {
 
     updateVentSelector(vents);
     updateAirflowChangeChart(intervalsByVent, byVent);
+    updateBoxPlotVentSelector(vents);
+    updateBoxPlot();
 }
 
 async function loadDashboard() {
@@ -320,6 +424,9 @@ async function loadDashboard() {
 document.getElementById('ventSelector').addEventListener('change', () => {
     updateAirflowChangeChart(currentIntervalsByVent, currentBucketAverages);
 });
+
+document.getElementById('boxPlotVentSelector').addEventListener('change', updateBoxPlot);
+document.getElementById('boxPlotPeriod').addEventListener('change', updateBoxPlot);
 
 document.getElementById('readingForm').addEventListener('submit', async event => {
     event.preventDefault();
