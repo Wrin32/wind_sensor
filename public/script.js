@@ -141,6 +141,8 @@ function renderDashboard(nextReadings, averages) {
                     : null
             ),
             borderColor: ventColors[index % ventColors.length],
+            pointRadius: 0,
+            pointHoverRadius: 0,
             spanGaps: false
         }))
     };
@@ -194,6 +196,8 @@ function renderDashboard(nextReadings, averages) {
                     label: 'Airflow rate of change',
                     data: [],
                     borderColor: '#7c3aed',
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
                     spanGaps: false
                 }]
             },
