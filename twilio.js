@@ -12,10 +12,6 @@ async function sendSMS(message) {
         MY_PHONE_NUMBER
     } = process.env;
 
-    if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_PHONE_NUMBER || !MY_PHONE_NUMBER) {
-        throw new Error('Twilio credentials and sender/recipient phone numbers must be configured.');
-    }
-
     const now = Date.now();
     if (now - lastNotificationAt < notificationInterval) {
         return null;

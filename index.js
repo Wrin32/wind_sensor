@@ -19,12 +19,7 @@ app.get('/', (request, response) => {
 // Retrieve sensor readings for the dashboard chart.
 app.get('/api/readings', async (request, response) => {
     try {
-        const { limit = 'all' } = request.query;
-        if (limit !== 'all' && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 1000)) {
-            return response.status(400).json({ message: 'Limit must be "all" or a number from 1 to 1000.' });
-        }
-
-        const data = await getAllData(limit);
+        const data = await getAllData();
         response.json({ data });
     } catch (error) {
         console.error('Unable to retrieve data:', error);
@@ -68,12 +63,10 @@ app.post('/api/readings', async (request, response) => {
         const result = await addReading(ventValue, windSpeedValue);
         let notification = 'failed';
         try {
-            const sms = await sendSMS(
-                `New wind sensor reading #${result.insertId}: vent ${ventValue}, wind speed ${windSpeedValue}.`
-            );
+            const sms = await sendSMS();
             if (sms) {
                 notification = 'sent';
-                console.log('Sensor notification sent:', sms.sid);
+                console.log('Sensor notification sent:');
             } else {
                 notification = 'throttled';
                 console.log('Sensor notification skipped: hourly limit reached.');
@@ -81,12 +74,6 @@ app.post('/api/readings', async (request, response) => {
         } catch (error) {
             console.error('Sensor reading saved, but notification failed:', error);
         }
-
-        response.status(201).json({
-            message: 'Sensor reading saved.',
-            id: result.insertId,
-            notification
-        });
     } catch (error) {
         console.error('Unable to save sensor reading:', error);
         response.status(500).json({ message: 'Unable to save sensor reading.' });

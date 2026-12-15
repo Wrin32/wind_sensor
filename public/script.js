@@ -10,7 +10,7 @@ async function requestJSON(url, options) {
 }
 
 async function getSensorData(limit = 'all') {
-    const result = await requestJSON(`/api/readings?limit=${encodeURIComponent(limit)}`);
+    const result = await requestJSON(`/api/readings`);
     return result.data;
 }
 

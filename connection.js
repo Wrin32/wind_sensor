@@ -18,16 +18,6 @@ const pool = mysql.createPool({
 });
 
 async function query(sql, params = []) {
-    const requiredVariables = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
-    const missingVariables = requiredVariables.filter(name => !process.env[name]);
-    if (missingVariables.length > 0) {
-        throw new Error(`Missing database environment variables: ${missingVariables.join(', ')}`);
-    }
-
-    if (!Number.isInteger(databasePort) || databasePort < 1 || databasePort > 65535) {
-        throw new Error('DB_PORT must be an integer between 1 and 65535.');
-    }
-
     const [results] = await pool.execute(sql, params);
     return results;
 }
