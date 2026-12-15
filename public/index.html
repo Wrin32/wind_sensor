@@ -2,55 +2,56 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>Chart.js Dashboard</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Airflow Dashboard</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-    <h1>Data Visualization Dashboard</h1>
-    <p>Exploring sensor data using Chart.js</p>
+    <h1>Airflow Dashboard</h1>
+    <p>Compare airflow levels and how they change over time for each vent.</p>
 
     <form id="readingForm">
         <h2>Add Sensor Reading</h2>
         <label for="ventInput">Vent:</label>
         <input id="ventInput" name="vent" type="text" required>
-        <label for="windSpeedInput">Wind speed:</label>
+        <label for="windSpeedInput">Airflow speed:</label>
         <input id="windSpeedInput" name="wind_speed" type="number" step="any" required>
         <button type="submit">Save Reading</button>
         <p id="formStatus" aria-live="polite"></p>
     </form>
 
+    <p id="dashboardStatus" aria-live="polite"></p>
+
     <div class="dashboard">
-
-        <div class="chart-container">
-            <h2>Wind Speed Readings</h2>
-            <button id="last10">Last 10 Readings</button>
-            <button id="last25">Last 25 Readings</button>
-            <button id="showAll">Show All</button>
+        <section class="chart-container">
+            <h2>Average Airflow by Vent</h2>
+            <p>Compare the average recorded airflow speed for each vent.</p>
             <div class="chart-wrapper">
-                <canvas id="sensorChart"></canvas>
+                <canvas id="averageByVentChart"></canvas>
             </div>
-        </div>
+        </section>
 
-        <div class="chart-container">
-            <h2>Dashboard Summary</h2>
-            <h3>Latest vent value</h3>
-            <p id="latestVent">Loading...</p>
-            <h3>Average wind speed</h3>
+        <section class="chart-container">
+            <h2>Airflow Over Time</h2>
+            <p>Each line represents a vent’s recorded airflow speed.</p>
             <div class="chart-wrapper">
-                <canvas id="sensorAverageChart"></canvas>
+                <canvas id="airflowHistoryChart"></canvas>
             </div>
-        </div>
+        </section>
 
+        <section class="chart-container">
+            <h2>Airflow Rate of Change</h2>
+            <p>Positive values mean airflow increased; negative values mean it decreased.</p>
+            <label for="ventSelector">Choose a vent:</label>
+            <select id="ventSelector"></select>
+            <div class="chart-wrapper">
+                <canvas id="airflowChangeChart"></canvas>
+            </div>
+            <p id="rateChartStatus" aria-live="polite"></p>
+        </section>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="script.js"></script>
-
 </body>
 </html>

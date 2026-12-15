@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
-import { addReading, getAllData, getDashboardSummary } from './model.js';
+import { addReading, getAllData, getAverageByVent } from './model.js';
 import { sendSMS } from './twilio.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,14 +27,14 @@ app.get('/api/readings', async (request, response) => {
     }
 });
 
-// Retrieve summary sensor information for the dashboard.
-app.get('/api/readings/summary', async (request, response) => {
+// Retrieve the average airflow for each vent.
+app.get('/api/readings/averages-by-vent', async (request, response) => {
     try {
-        const data = await getDashboardSummary();
+        const data = await getAverageByVent();
         response.json({ data });
     } catch (error) {
-        console.error('Unable to retrieve dashboard summary:', error);
-        response.status(500).json({ message: 'Unable to retrieve dashboard summary.' });
+        console.error('Unable to retrieve averages by vent:', error);
+        response.status(500).json({ message: 'Unable to retrieve averages by vent.' });
     }
 });
 
@@ -74,6 +74,12 @@ app.post('/api/readings', async (request, response) => {
         } catch (error) {
             console.error('Sensor reading saved, but notification failed:', error);
         }
+
+        response.status(201).json({
+            message: 'Sensor reading saved.',
+            id: result.insertId,
+            notification
+        });
     } catch (error) {
         console.error('Unable to save sensor reading:', error);
         response.status(500).json({ message: 'Unable to save sensor reading.' });
