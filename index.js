@@ -1,62 +1,99 @@
 import express from 'express';
 import path from 'path';
-import cors from 'cors';
 import { fileURLToPath } from 'node:url';
-import { getAllData } from './model.js';
+import { addReading, getAllData, getDashboardSummary } from './model.js';
 import { sendSMS } from './twilio.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(cors());
-app.use(express.static(__dirname + '/public'));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
-//Webpage
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+// Access the dashboard.
+app.get('/', (request, response) => {
+    response.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-
-app.get('/wind_sensor/index.js', async (request, response) => {
+// Retrieve sensor readings for the dashboard chart.
+app.get('/api/readings', async (request, response) => {
     try {
-        const result = await getAllData(request.query);
-        response.json({ data: result });
+        const { limit = 'all' } = request.query;
+        if (limit !== 'all' && (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 1000)) {
+            return response.status(400).json({ message: 'Limit must be "all" or a number from 1 to 1000.' });
+        }
+
+        const data = await getAllData(limit);
+        response.json({ data });
     } catch (error) {
         console.error('Unable to retrieve data:', error);
-
-        response.status(500)
-            .json({ message: 'Something went wrong with the server.' });
+        response.status(500).json({ message: 'Unable to retrieve sensor readings.' });
     }
-    // try {
-    //     const message = await sendSMS();
-    //     response.json({data: message});
-    //     console.log('SMS submitted:', message.sid);
-    // } catch (error) {
-    //     console.error('SMS error:', error.message);
-    // }
 });
 
-// curl -X POST http://localhost:3000/wind_sensor/index.js
-app.post('/wind_sensor/index.js', async (request, response) => {
-    const data = request.body;
-    // try {
-    //         await sendSMS();
-    //     } catch (error) {
-    //         console.error("SMS error:", error.message);
-    //     }
+// Retrieve summary sensor information for the dashboard.
+app.get('/api/readings/summary', async (request, response) => {
+    try {
+        const data = await getDashboardSummary();
+        response.json({ data });
+    } catch (error) {
+        console.error('Unable to retrieve dashboard summary:', error);
+        response.status(500).json({ message: 'Unable to retrieve dashboard summary.' });
     }
-);
+});
 
-// app.listen(port, () => {
-//     console.log(`Application listening at http://localhost:${port}`);
-// });
+// Save a sensor reading to the database.
+app.post('/api/readings', async (request, response) => {
+    const { vent, wind_speed: windSpeed } = request.body ?? {};
+    const ventIsValid =
+        (typeof vent === 'string' && vent.trim() !== '') ||
+        (typeof vent === 'number' && Number.isFinite(vent));
+    const windSpeedValue = Number(windSpeed);
+    const windSpeedIsValid =
+        (typeof windSpeed === 'number' && Number.isFinite(windSpeed)) ||
+        (typeof windSpeed === 'string' &&
+            windSpeed.trim() !== '' &&
+            Number.isFinite(windSpeedValue));
 
-// app.listen(port, "0.0.0.0", () => {
-//     console.log(`Application listening on port ${port}`);
-// });
+    if (
+        !ventIsValid ||
+        !windSpeedIsValid
+    ) {
+        return response.status(400).json({ message: 'Vent is required and wind_speed must be a valid number.' });
+    }
+
+    try {
+        const ventValue = typeof vent === 'string' ? vent.trim() : vent;
+        const result = await addReading(ventValue, windSpeedValue);
+        let notification = 'failed';
+        try {
+            const sms = await sendSMS(
+                `New wind sensor reading #${result.insertId}: vent ${ventValue}, wind speed ${windSpeedValue}.`
+            );
+            if (sms) {
+                notification = 'sent';
+                console.log('Sensor notification sent:', sms.sid);
+            } else {
+                notification = 'throttled';
+                console.log('Sensor notification skipped: hourly limit reached.');
+            }
+        } catch (error) {
+            console.error('Sensor reading saved, but notification failed:', error);
+        }
+
+        response.status(201).json({
+            message: 'Sensor reading saved.',
+            id: result.insertId,
+            notification
+        });
+    } catch (error) {
+        console.error('Unable to save sensor reading:', error);
+        response.status(500).json({ message: 'Unable to save sensor reading.' });
+    }
+});
 
 const port = process.env.PORT || 3000;
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
     console.log(`Server running on port ${port}`);
 });

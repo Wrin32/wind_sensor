@@ -15,21 +15,34 @@
     <h1>Data Visualization Dashboard</h1>
     <p>Exploring sensor data using Chart.js</p>
 
+    <form id="readingForm">
+        <h2>Add Sensor Reading</h2>
+        <label for="ventInput">Vent:</label>
+        <input id="ventInput" name="vent" type="text" required>
+        <label for="windSpeedInput">Wind speed:</label>
+        <input id="windSpeedInput" name="wind_speed" type="number" step="any" required>
+        <button type="submit">Save Reading</button>
+        <p id="formStatus" aria-live="polite"></p>
+    </form>
+
     <div class="dashboard">
 
         <div class="chart-container">
-            <h2>Sensor Readings</h2>
-
+            <h2>Wind Speed Readings</h2>
+            <button id="last10">Last 10 Readings</button>
+            <button id="last25">Last 25 Readings</button>
+            <button id="showAll">Show All</button>
             <div class="chart-wrapper">
-                <label for="dataType">Select Data:</label>
-                <button id="last10">Last 10 Readings</button>
-                <button id="last25">Last 25 Readings</button>
-                <button id="showAll">Show All</button>
-                <select id="dataType">
-                    <option value="temperature">Temperature</option>
-                    <option value="humidity">Humidity</option>
-                </select>
                 <canvas id="sensorChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h2>Dashboard Summary</h2>
+            <h3>Latest vent value</h3>
+            <p id="latestVent">Loading...</p>
+            <h3>Average wind speed</h3>
+            <div class="chart-wrapper">
                 <canvas id="sensorAverageChart"></canvas>
             </div>
         </div>
