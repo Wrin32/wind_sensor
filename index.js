@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import cors from 'cors';
 import { getAllData } from './model.js';
 import { sendSMS } from './twilio.js';
 
