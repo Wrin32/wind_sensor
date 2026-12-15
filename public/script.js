@@ -1,7 +1,7 @@
-// Going to /api/sensor and getting the data from the server
+// Going to /wind_sensor/index.js and getting the data from the server
 async function getSensorData(limit = "all") {
     const response = await fetch(
-        `/api/sensor?limit=${limit}`
+        `/wind_sensor/index.js?limit=${limit}`
     );
 
     if (!response.ok) {

@@ -7,7 +7,7 @@ const port = process.env.PORT || 3000;
 
 app.use(express.static('public'));
 
-app.get('/api/sensor', async (request, response) => {
+app.get('/wind_sensor/index.js', async (request, response) => {
     try {
         const result = await getAllData(request.query);
         response.json({ data: result });
@@ -26,8 +26,8 @@ app.get('/api/sensor', async (request, response) => {
     // }
 });
 
-// curl -X POST http://localhost:3000/api/sensor
-app.post('/api/sensor', async (request, response) => {
+// curl -X POST http://localhost:3000/wind_sensor/index.js
+app.post('/wind_sensor/index.js', async (request, response) => {
     const data = request.body;
     // try {
     //         await sendSMS();
