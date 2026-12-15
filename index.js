@@ -1,8 +1,20 @@
 import express from 'express';
+import path from 'path';
 import { getAllData } from './model.js';
 import { sendSMS } from './twilio.js';
 
 const app = express();
+app.use(cors());
+app.use(express.static('public'));
+
+//Stylesheet
+app.use(express.static(__dirname + '/public'));
+//Webpage
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+
 const port = process.env.PORT || 3000;
 
 app.use(express.static('public'));
