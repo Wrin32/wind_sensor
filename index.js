@@ -1,24 +1,22 @@
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
+import { fileURLToPath } from 'node:url';
 import { getAllData } from './model.js';
 import { sendSMS } from './twilio.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 app.use(cors());
-app.use(express.static('public'));
-
-//Stylesheet
 app.use(express.static(__dirname + '/public'));
+
 //Webpage
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-
-const port = process.env.PORT || 3000;
-
-app.use(express.static('public'));
 
 app.get('/wind_sensor/index.js', async (request, response) => {
     try {
@@ -54,6 +52,11 @@ app.post('/wind_sensor/index.js', async (request, response) => {
 //     console.log(`Application listening at http://localhost:${port}`);
 // });
 
-app.listen(port, "0.0.0.0", () => {
-    console.log(`Application listening on port ${port}`);
+// app.listen(port, "0.0.0.0", () => {
+//     console.log(`Application listening on port ${port}`);
+// });
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
 });
